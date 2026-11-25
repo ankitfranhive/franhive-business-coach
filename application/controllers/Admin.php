@@ -111,6 +111,7 @@ class Admin extends CI_Controller
             'QUESTION_MARKS' => (float) $this->input->post('question_marks', true),
             'QUESTION_TYPE'  => $question_type,
             'QUESTION_GROUP' => $this->input->post('question_group', true),
+            'MAX_SELECTIONS' => min(10, max(1, (int) $this->input->post('max_selections', true))),
             'CREATED_ON'     => date('Y-m-d H:i:s'),
         ];
 
@@ -313,6 +314,7 @@ public function update_question()
             'QUESTION_NAME'  => $question_name,
             'QUESTION_MARKS' => $question_marks,
             'QUESTION_TYPE'  => $question_type,
+            'MAX_SELECTIONS' => min(10, max(1, (int) $this->input->post('max_selections', true))),
             'MODIFIED_ON'    => date('Y-m-d H:i:s'),
         ];
 

@@ -311,11 +311,19 @@ if (!function_exists('test_report_value_pdf_data')) {
             'weighted_me_total'    => 0.0,
             'weighted_not_me_total'=> 0.0,
             'question_analysis'    => [],
+            'checkin_answers'      => [],
         ];
 
-        $questionIds = array_values(array_unique(
-            array_map('intval', array_filter(array_column($responses, 'question_id')))
-        ));
+        // Check-in questions (sectioned Value Test, not in any segment): shown to admin, never scored.
+        $CI->load->helper('test_sections');
+        $test_id = (int) ($row['TEST_ID'] ?? $row['test_id'] ?? 0);
+        $checkinQids = value_test_checkin_question_ids($CI->db, $test_id);
+        $checkinIndex = array_flip($checkinQids);
+
+        $questionIds = array_values(array_unique(array_merge(
+            array_map('intval', array_filter(array_column($responses, 'question_id'))),
+            $checkinQids
+        )));
 
         $questionsById = [];
         if ($questionIds) {
@@ -339,9 +347,25 @@ if (!function_exists('test_report_value_pdf_data')) {
             }
         }
 
+        $checkinByQid = [];
         foreach ($responses as $r) {
             $qid = isset($r['question_id']) ? (int)$r['question_id'] : 0;
             if (!$qid || !isset($questionsById[$qid])) {
+                continue;
+            }
+
+            if (isset($checkinIndex[$qid])) {
+                $keys = (isset($r['selected_options']) && is_array($r['selected_options']))
+                    ? $r['selected_options']
+                    : [($r['selected_option'] ?? '')];
+                $texts = [];
+                foreach ($keys as $k) {
+                    $k = (string) $k;
+                    if ($k !== '' && isset($optionsByQid[$qid][$k])) {
+                        $texts[] = value_test_plain_text($optionsByQid[$qid][$k]);
+                    }
+                }
+                $checkinByQid[$qid] = $texts;
                 continue;
             }
 
@@ -424,8 +448,17 @@ if (!function_exists('test_report_value_pdf_data')) {
         $data['weighted_not_me_total'] = round($data['weighted_not_me_total'], 2);
         $data['scored_total'] = round($data['weighted_me_total'] + $data['weighted_not_me_total'], 2);
 
-        $CI->load->helper('test_sections');
-        $test_id = (int) ($row['TEST_ID'] ?? $row['test_id'] ?? 0);
+        foreach ($checkinQids as $qid) {
+            if (!isset($questionsById[$qid])) {
+                continue;
+            }
+            $data['checkin_answers'][] = [
+                'question_id'   => $qid,
+                'question_text' => value_test_plain_text($questionsById[$qid]['QUESTION_NAME']),
+                'answers'       => $checkinByQid[$qid] ?? [],
+            ];
+        }
+
         value_test_apply_section_analytics($data, $CI->db, $test_id);
 
         return $data;

@@ -26,6 +26,11 @@ function ensure_test_sections_schema($db)
         $db->query('ALTER TABLE `TEST_QUESTION_MAPPING` ADD COLUMN `QUESTION_SORT` int unsigned NULL DEFAULT NULL');
     }
 
+    // How many options a student may tick (Value Test check-in questions, e.g. "choose up to two").
+    if ($db->table_exists('TEST_SERIES_QUESTIONS') && !$db->field_exists('MAX_SELECTIONS', 'TEST_SERIES_QUESTIONS')) {
+        $db->query('ALTER TABLE `TEST_SERIES_QUESTIONS` ADD COLUMN `MAX_SELECTIONS` TINYINT UNSIGNED NOT NULL DEFAULT 1');
+    }
+
     ensure_question_html_column_capacity($db);
 
     return true;
@@ -82,6 +87,47 @@ function value_test_student_result_rows(array $data)
         ];
     }
     return $rows;
+}
+
+/**
+ * Value Test check-in questions: in a test with "Use sections" on, any mapped question that is
+ * not in a segment. They are asked first and never scored. Ordered as the student sees them.
+ *
+ * @return int[]
+ */
+function value_test_checkin_question_ids($db, $test_id)
+{
+    $test_id = (int) $test_id;
+    if ($test_id <= 0) {
+        return [];
+    }
+    ensure_test_sections_schema($db);
+    $row = $db->query('SELECT COALESCE(USE_SECTIONS, 0) AS USE_SECTIONS FROM TEST_SERIES WHERE TEST_ID = ?', [$test_id])->row_array();
+    if (empty($row) || (int) ($row['USE_SECTIONS'] ?? 0) !== 1) {
+        return [];
+    }
+    $sql = "
+        SELECT tqm.QUESTION_ID
+        FROM TEST_QUESTION_MAPPING tqm
+        LEFT JOIN TEST_SECTIONS sec ON sec.SECTION_ID = tqm.SECTION_ID AND sec.TEST_ID = tqm.TEST_ID
+        WHERE tqm.TEST_ID = ?
+          AND sec.SECTION_ID IS NULL
+          AND EXISTS (SELECT 1 FROM TEST_SECTIONS s2 WHERE s2.TEST_ID = tqm.TEST_ID)
+        ORDER BY tqm.QUESTION_ID ASC, tqm.ID ASC
+    ";
+    $ids = [];
+    foreach ($db->query($sql, [$test_id])->result_array() as $r) {
+        $ids[] = (int) $r['QUESTION_ID'];
+    }
+    return array_values(array_unique($ids));
+}
+
+/** Strip HTML/entities (incl. &nbsp;) from stored question/option text for plain display. */
+function value_test_plain_text($html)
+{
+    $t = html_entity_decode(strip_tags((string) $html), ENT_QUOTES, 'UTF-8');
+    $t = str_replace("\xC2\xA0", ' ', $t);
+    return trim(preg_replace('/\s+/u', ' ', $t));
 }
 
 /** Section index 1 → value 2, 2 → 3, … */

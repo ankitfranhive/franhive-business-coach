@@ -177,6 +177,7 @@ $(document).ready(function () {
     let testStructure = <?php echo json_encode($test_question_structure ?? ['use_sections' => false, 'sections' => [], 'questions' => []]); ?>;
     let useSections = !!(testStructure && testStructure.use_sections);
     let sectionMeta = (testStructure && testStructure.sections) ? testStructure.sections : [];
+    let checkinCount = (testStructure && testStructure.checkin_count) ? parseInt(testStructure.checkin_count, 10) : 0;
     let questions = <?php echo json_encode($test_questions); ?>;
     let testType = <?php echo (int)$test_details['TEST_TYPE']; ?>;
     let testId = "<?= (int)($test_details['TEST_ID'] ?? $this->uri->segment(2)) ?>";
@@ -202,7 +203,17 @@ $(document).ready(function () {
         if (testType === 1) {
             return !!(r.most_likely && r.least_likely);
         }
+        if (Array.isArray(r.selected_options)) {
+            return r.selected_options.length > 0;
+        }
         return !!r.selected_option;
+    }
+
+    // Value Test only: a question may allow ticking more than one option ("choose up to two").
+    function maxSelectionsFor(question) {
+        if (testType !== 6 || !question) return 1;
+        const n = parseInt(question.MAX_SELECTIONS, 10);
+        return n > 1 ? n : 1;
     }
 
     function buildResponsesPayload() {
@@ -240,6 +251,9 @@ $(document).ready(function () {
                 selected_option: r.selected_option || null,
                 time_spent: r.time_spent || 0
             };
+            if (Array.isArray(r.selected_options)) {
+                responses[idx].selected_options = r.selected_options.slice();
+            }
         });
 
         for (let i = 0; i < questions.length; i++) {
@@ -265,6 +279,10 @@ $(document).ready(function () {
                 $least.prop('checked', true);
                 $(`input[name='least_likely_${index}']`).not($least).prop('disabled', true);
             }
+        } else if (Array.isArray(r.selected_options)) {
+            r.selected_options.forEach(function (val) {
+                $(`input[name='mcq_${index}'][value='${val}']`).prop('checked', true);
+            });
         } else if (r.selected_option) {
             $(`input[name='mcq_${index}'][value='${r.selected_option}']`).prop('checked', true);
         }
@@ -354,6 +372,17 @@ $(document).ready(function () {
         }
         $('#sectionNavWrap').show();
         const $bar = $('#sectionNavBar').empty();
+        if (checkinCount > 0) {
+            const onCheckin = questions[currentIndex] && Number(questions[currentIndex].IS_CHECKIN) === 1;
+            const $ci = $('<button type="button" class="section-pill"></button>');
+            $ci.toggleClass('active', onCheckin);
+            $ci.html('Check-In <span class="sec-count">(' + checkinCount + ')</span>');
+            $ci.on('click', function () {
+                const idx = questions.findIndex(function (q) { return Number(q.IS_CHECKIN) === 1; });
+                if (idx >= 0) { currentIndex = idx; showQuestion(currentIndex); }
+            });
+            $bar.append($ci);
+        }
         sectionMeta.forEach(function (sec, idx) {
             if ((sec.question_count || 0) <= 0) {
                 return;
@@ -379,6 +408,9 @@ $(document).ready(function () {
 
     function questionProgressLabel(index) {
         const q = questions[index];
+        if (useSections && q && Number(q.IS_CHECKIN) === 1) {
+            return 'Question ' + (q.QUESTION_INDEX_IN_SECTION || 1) + ' of Check-In';
+        }
         if (!useSections || !q || q.SECTION_KEY === null || q.SECTION_KEY === undefined) {
             return 'Question ' + (index + 1) + ' of ' + questions.length;
         }
@@ -472,9 +504,22 @@ $(document).ready(function () {
 
         } else {
             // --- All other test types (3/4/5/etc): Normal MCQ logic ---
+            const maxSel = maxSelectionsFor(question);
+            if (maxSel > 1) {
+                html += `<p class='text-muted small text-center mb-2'>You can choose up to ${maxSel} answers.</p>`;
+            }
             opts.forEach((opt) => {
                 const order = opt.SORT_ORDER;
                 const text  = opt.OPTION_TEXT || "";
+
+                if (maxSel > 1) {
+                    html += `<div class='option-container'>
+                                <input type='checkbox' name='mcq_${index}' value='option_${order}' class='form-check-input'
+                                    onclick='handleMultiSelection(${index}, this, ${maxSel})'>
+                                <label class='form-check-label'>${text}</label>
+                            </div>`;
+                    return;
+                }
 
                 html += `<div class='option-container'>
                             <input type='radio' name='mcq_${index}' value='option_${order}' class='form-check-input'
@@ -521,6 +566,25 @@ $(document).ready(function () {
     // --- Handler for MCQ types (3/4/5/etc) ---
     window.handleMCQSelection = function (index, selectedRadio) {
         responses[index] = { question_id: questions[index]?.QUESTION_ID || null, selected_option: $(selectedRadio).val(), time_spent: elapsedSeconds - questionStartTime };
+        toggleSubmitButton();
+        saveDraft(false);
+    };
+
+    // --- Handler for "choose up to N" questions (Value Test only) ---
+    window.handleMultiSelection = function (index, checkbox, maxSel) {
+        const $checked = $(`input[name='mcq_${index}']:checked`);
+        if ($checked.length > maxSel) {
+            $(checkbox).prop('checked', false);
+            alert('You can choose up to ' + maxSel + ' answers.');
+            return;
+        }
+        const values = $checked.map(function () { return $(this).val(); }).get();
+        responses[index] = {
+            question_id: questions[index]?.QUESTION_ID || null,
+            selected_option: values.length ? values[0] : null,
+            selected_options: values,
+            time_spent: elapsedSeconds - questionStartTime
+        };
         toggleSubmitButton();
         saveDraft(false);
     };

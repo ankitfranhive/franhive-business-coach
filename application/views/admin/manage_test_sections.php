@@ -17,6 +17,9 @@ $assignmentCount = (int) ($assignment_count ?? 0);
                 <div class="col-md-8">
                     <h4>Sections — <?= htmlspecialchars($testName) ?></h4>
                     <p class="text-muted mb-0">Section 1 → Value 2, Section 2 → Value 3, etc. Assign by question group to keep counts exact. Live test order is oldest question first (ID ascending) within each section.</p>
+                    <?php if ((int)($test['TEST_TYPE'] ?? 0) === 6): ?>
+                    <p class="text-info mb-0 mt-1"><strong>Value Test:</strong> questions left <em>Unassigned</em> become <strong>Check-In</strong> questions &mdash; the student answers them first, they are not scored, and their answers appear at the top of the admin report.</p>
+                    <?php endif; ?>
                 </div>
                 <div class="col-md-4 text-right">
                     <a class="btn btn-warning" href="<?= base_url('edit-test/' . $test_id) ?>">Edit test</a>
@@ -85,6 +88,8 @@ $assignmentCount = (int) ($assignment_count ?? 0);
         return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     }
 
+    var IS_VALUE_TEST = <?= ((int)($test['TEST_TYPE'] ?? 0) === 6) ? 'true' : 'false' ?>;
+
     function sectionOptionsHtml(selectedIndex) {
         var html = '<option value="">— Unassigned —</option>';
         container.querySelectorAll('.section-name').forEach(function (inp, idx) {
@@ -136,7 +141,7 @@ $assignmentCount = (int) ($assignment_count ?? 0);
             return '<span class="badge badge-info mr-2 mb-1">' + escapeHtml(name) + ': ' + (counts[String(idx)] || 0) + '</span>';
         });
         if (unassigned) {
-            parts.push('<span class="badge badge-secondary mr-2 mb-1">Unassigned: ' + unassigned + '</span>');
+            parts.push('<span class="badge badge-secondary mr-2 mb-1">' + (IS_VALUE_TEST ? 'Unassigned / Check-In: ' : 'Unassigned: ') + unassigned + '</span>');
         }
         bar.innerHTML = parts.join(' ');
     }

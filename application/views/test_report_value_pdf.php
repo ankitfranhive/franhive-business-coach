@@ -24,6 +24,22 @@
   <strong>Questions answered:</strong> <?= (int)($attempted ?? 0) ?>
 </div>
 
+<?php if (!empty($checkin_answers)): ?>
+<div class="box">
+  <h3>Check-In answers</h3>
+  <table>
+    <thead><tr><th style="width:55%;">Question</th><th>Student's answer</th></tr></thead>
+    <tbody>
+      <?php foreach ($checkin_answers as $ci): ?>
+      <tr>
+        <td><?= htmlspecialchars($ci['question_text'] ?? '') ?></td>
+        <td><?= !empty($ci['answers']) ? htmlspecialchars(implode(', ', $ci['answers'])) : 'Not answered' ?></td>
+      </tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+<?php endif; ?>
 <?php $counts = $choice_counts ?? ['me' => 0, 'dont_care' => 0, 'not_me' => 0]; ?>
 
 <div class="box">

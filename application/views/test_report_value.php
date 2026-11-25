@@ -169,6 +169,29 @@ $eval_submit_url = !empty($eval_submit_url)
                 </div>
             </div>
 
+            <?php if (!empty($checkin_answers)): ?>
+            <h5 class="mb-3 text-secondary">Check-In answers <small class="text-muted">(admin only &middot; not scored)</small></h5>
+            <div class="table-responsive mb-4">
+                <table class="vt-table">
+                    <thead><tr><th style="width:55%;">Question</th><th>Student&rsquo;s answer</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($checkin_answers as $ci): ?>
+                        <tr>
+                            <td><?= htmlspecialchars($ci['question_text'] ?? '') ?></td>
+                            <td>
+                                <?php if (!empty($ci['answers'])): ?>
+                                    <strong><?= htmlspecialchars(implode(', ', $ci['answers'])) ?></strong>
+                                <?php else: ?>
+                                    <span class="vt-excluded">Not answered</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php endif; ?>
+
             <div class="vt-note">
                 <strong>How scoring works:</strong>
                 Choosing <strong>Me</strong> adds that question&rsquo;s marks to the <em>Me</em> total;

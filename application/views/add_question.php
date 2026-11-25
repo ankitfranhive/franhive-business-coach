@@ -69,6 +69,15 @@
                         </div>
                     </div>
 
+                    <!-- Max answers (Value Test) -->
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Max answers</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control" type="number" name="max_selections" value="1" min="1" max="10" />
+                            <small class="text-muted">How many options the student can tick. Keep 1 for normal questions. Used in Value Tests only (e.g. 2 for &ldquo;Choose up to two&rdquo;).</small>
+                        </div>
+                    </div>
+
                     <!-- Question Type -->
                    
 

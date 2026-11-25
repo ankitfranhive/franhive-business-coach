@@ -364,6 +364,8 @@ class User_test_model extends CI_Model {
         $test_id = (int) $test_id;
         $test = $this->getTestDetails($test_id);
         $useSections = !empty($test) && (int) ($test['USE_SECTIONS'] ?? 0) === 1;
+        // Value Test only: questions left out of every segment are "check-in" questions.
+        $checkinMode = $useSections && (int) ($test['TEST_TYPE'] ?? 0) === 6;
 
         $sql = "
             SELECT
@@ -371,6 +373,7 @@ class User_test_model extends CI_Model {
                 tsq.QUESTION_ID,
                 tsq.option_1, tsq.option_2, tsq.option_3, tsq.option_4,
                 tsq.is_correct_1, tsq.is_correct_2, tsq.is_correct_3, tsq.is_correct_4,
+                COALESCE(tsq.MAX_SELECTIONS, 1) AS MAX_SELECTIONS,
                 tqm.ID AS MAPPING_ID,
                 tqm.SECTION_ID,
                 tqm.QUESTION_SORT,
@@ -423,10 +426,11 @@ class User_test_model extends CI_Model {
                 $valueNumber = $sections[$idx]['value_number'];
                 $sectionKey = $idx;
                 $sections[$idx]['questions'][] = (int) $row['QUESTION_ID'];
-            } elseif ($useSections && $sid <= 0) {
+            } elseif ($useSections && ($sid <= 0 || !isset($secIndex[$sid]))) {
                 $unassigned++;
                 $qInSection = $unassigned;
-                $sectionName = 'Unassigned';
+                // Value Test: not in any segment = check-in question (asked first, not scored).
+                $sectionName = $checkinMode ? 'Check-In' : 'Unassigned';
             }
 
             $row['SECTION_ID'] = $sid ?: null;
@@ -434,13 +438,22 @@ class User_test_model extends CI_Model {
             $row['VALUE_NUMBER'] = $valueNumber;
             $row['QUESTION_INDEX_IN_SECTION'] = $qInSection;
             $row['SECTION_KEY'] = $sectionKey;
+            $row['IS_CHECKIN'] = ($checkinMode && $sectionKey === null) ? 1 : 0;
             $questions[] = $row;
         }
 
+        // Value Test: check-in questions come before Segment 1 (stable order otherwise).
+        if ($checkinMode && $unassigned > 0) {
+            $checkin = array_values(array_filter($questions, function ($q) { return $q['IS_CHECKIN'] === 1; }));
+            $rest = array_values(array_filter($questions, function ($q) { return $q['IS_CHECKIN'] !== 1; }));
+            $questions = array_merge($checkin, $rest);
+        }
+
         return [
-            'use_sections' => $useSections && count($sections) > 0,
-            'sections'       => $sections,
-            'questions'      => $questions,
+            'use_sections'  => $useSections && count($sections) > 0,
+            'sections'      => $sections,
+            'checkin_count' => $checkinMode ? $unassigned : 0,
+            'questions'     => $questions,
         ];
     }
 
