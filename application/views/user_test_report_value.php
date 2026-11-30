@@ -17,6 +17,7 @@
             <div style="background:#fff; border-radius:12px; padding:32px 28px; box-shadow:0 4px 16px rgba(0,0,0,0.06); overflow-x:auto;">
                 <?php $this->load->view('partials/value_test_result_table', [
                     'result_rows'   => $result_rows ?? [],
+                    'checkin_answers' => $checkin_answers ?? [],
                     'student_name'  => $student_name ?? '',
                     'result_date'   => $result_date ?? '',
                 ]); ?>

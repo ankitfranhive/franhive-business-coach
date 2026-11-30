@@ -1130,6 +1130,28 @@ if ($testType === 5) {
         test_report_stream_pdf($html, $filename);
     }
 
+    /** Value Test: download the one-page results sheet (Date, Name, check-in answers, level table). */
+    public function downloadValueResultsSheetPdf($response_id)
+    {
+        $this->load->model('User_test_model');
+        $this->load->helper('test_report_pdf');
+
+        $response_id = (int)$response_id;
+        $row = $this->User_test_model->get_test_report_row_by_response_id_admin($response_id);
+        if (empty($row)) {
+            show_404();
+        }
+        $row = $this->AdminConsoleModel->normalize_test_user_response_row($row);
+        if ((int)($row['TEST_TYPE'] ?? 0) !== 6) {
+            show_error('The results sheet is only available for Value Tests.', 400);
+            return;
+        }
+
+        $html = $this->load->view('user_test_report_value_pdf', value_test_results_sheet_data($this, $row), true);
+        $filename = 'results_sheet_' . (int)($row['TEST_ID'] ?? 0) . '_response_' . (int)($row['ID'] ?? $response_id) . '.pdf';
+        test_report_stream_pdf($html, $filename);
+    }
+
     /** Mark auto-scored attempts (BRS / scale tests) as evaluated from admin report. */
     public function submitTestEval($response_id)
     {

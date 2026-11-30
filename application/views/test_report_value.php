@@ -145,6 +145,10 @@ $eval_submit_url = !empty($eval_submit_url)
                 <a class="btn btn-sm btn-outline-primary" href="<?= base_url('admin-test-report-pdf/' . $response_id) ?>">
                     Download PDF
                 </a>
+                <a class="btn btn-sm btn-outline-info" href="<?= base_url('admin-value-results-sheet-pdf/' . $response_id) ?>"
+                   title="One-page sheet: Date, Name, Check-In answers and the level table (what the student sees)">
+                    Download results sheet
+                </a>
                 <?php if ($response_id > 0 && $is_eval === 0): ?>
                     <a class="btn btn-sm btn-success"
                        href="<?= html_escape($eval_submit_url) ?>"

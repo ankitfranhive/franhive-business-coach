@@ -465,6 +465,29 @@ if (!function_exists('test_report_value_pdf_data')) {
     }
 }
 
+if (!function_exists('value_test_results_sheet_data')) {
+    /**
+     * Value Test one-page results sheet ("Next Door Inventory"): Date, Name, check-in answers,
+     * and the student level table. Used by the student page/PDF and the admin "results sheet" PDF.
+     */
+    function value_test_results_sheet_data($CI, array $row)
+    {
+        $CI->load->helper('test_sections');
+        $report = test_report_value_pdf_data($CI, $row);
+
+        $rawDate = $row['updated_at'] ?? $row['UPDATED_AT'] ?? $row['created_at'] ?? $row['CREATED_AT'] ?? '';
+        $ts = $rawDate ? strtotime($rawDate) : false;
+
+        return [
+            'result_rows'     => value_test_student_result_rows($report),
+            'checkin_answers' => $report['checkin_answers'] ?? [],
+            'student_name'    => $row['NAME'] ?? '',
+            'result_date'     => $ts ? date('d M Y', $ts) : '',
+            'response_id'     => (int)($row['ID'] ?? $row['id'] ?? 0),
+        ];
+    }
+}
+
 if (!function_exists('test_report_stream_pdf')) {
     function test_report_stream_pdf($html, $filename)
     {

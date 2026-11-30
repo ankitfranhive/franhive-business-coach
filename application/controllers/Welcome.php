@@ -250,21 +250,11 @@ public function downloadReportPdf($response_id)
     test_report_stream_pdf($html, $filename);
 }
 
-/** Data for the student-facing Value Test results table (numbers only). */
+/** Data for the Value Test results sheet (level table + check-in answers). */
 private function _valueTestStudentData(array $row)
 {
     $this->load->helper(['test_report_pdf', 'test_sections']);
-    $report = test_report_value_pdf_data($this, $row);
-
-    $rawDate = $row['updated_at'] ?? $row['UPDATED_AT'] ?? $row['created_at'] ?? $row['CREATED_AT'] ?? '';
-    $ts = $rawDate ? strtotime($rawDate) : false;
-
-    return [
-        'result_rows'   => value_test_student_result_rows($report),
-        'student_name'  => $row['NAME'] ?? '',
-        'result_date'   => $ts ? date('d M Y', $ts) : '',
-        'response_id'   => (int)($row['ID'] ?? $row['id'] ?? 0),
-    ];
+    return value_test_results_sheet_data($this, $row);
 }
 
 

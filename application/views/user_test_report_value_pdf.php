@@ -7,6 +7,7 @@
 <body>
 <?php $this->load->view('partials/value_test_result_table', [
     'result_rows'   => $result_rows ?? [],
+    'checkin_answers' => $checkin_answers ?? [],
     'student_name'  => $student_name ?? '',
     'result_date'   => $result_date ?? '',
 ]); ?>
